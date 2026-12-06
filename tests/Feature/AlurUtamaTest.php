@@ -1,0 +1,208 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\JadwalController;
+use App\Models\Absensi;
+use App\Models\Jadwal;
+use App\Models\Kas;
+use App\Models\Pembayaran;
+use App\Models\Program;
+use App\Models\Rapor;
+use App\Models\Siswa;
+use App\Models\User;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\URL;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Tests\TestCase;
+
+/** Uji alur utama memakai data contoh (database: bimbel_test). */
+class AlurUtamaTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected bool $seed = true;
+
+    protected string $seeder = DemoSeeder::class;
+
+    private function admin(): User
+    {
+        return User::where('email', DemoSeeder::ADMIN_EMAIL)->first();
+    }
+
+    private function tentor(): User
+    {
+        return User::where('email', DemoSeeder::TENTOR_EMAIL)->first();
+    }
+
+    public function test_semua_halaman_admin_bisa_dibuka(): void
+    {
+        $program = Program::first();
+        $siswa = Siswa::first();
+        $jadwal = Jadwal::first();
+        $kas = Kas::whereNull('pembayaran_id')->first();
+
+        $halaman = [
+            '/', '/siswa', '/siswa?status=keluar', '/siswa/create', "/siswa/{$siswa->id}/edit", '/siswa/import',
+            '/jadwal', '/jadwal/rekap', '/jadwal/create', "/jadwal/{$jadwal->id}/edit",
+            '/absensi', '/absensi?tanggal='.today()->subDays(1)->toDateString(), "/absensi/{$program->id}", "/absensi/{$program->id}/rekap",
+            '/spp', '/spp?tab=sudah', '/spp/bayar', '/kas', '/kas/create?jenis=keluar', "/kas/{$kas->id}/edit",
+            '/rapor', "/rapor/{$program->id}/nilai",
+            '/pengaturan', '/pengaturan/identitas', '/pengaturan/rapor', '/pengaturan/wa', '/pengaturan/operasional',
+            '/pengaturan/program', "/pengaturan/program/{$program->id}/edit", '/pengaturan/ruangan', '/pengaturan/tentor',
+            '/pengaturan/tentor/create', '/akun',
+        ];
+        foreach ($halaman as $url) {
+            $this->actingAs($this->admin())->get($url)->assertOk();
+        }
+        $this->actingAs($this->admin())->get('/siswa/import/contoh')->assertOk();
+    }
+
+    public function test_nama_bimbel_diambil_dari_pengaturan(): void
+    {
+        $this->actingAs($this->admin())->get('/')->assertSee('Bimbel Cahaya Ilmu');
+        $this->put('/pengaturan/identitas', ['nama_bimbel' => 'Bimbel Pelangi'])->assertRedirect();
+        $this->get('/')->assertSee('Bimbel Pelangi')->assertDontSee('Bimbel Cahaya Ilmu');
+    }
+
+    public function test_tentor_hanya_bisa_menu_tentor(): void
+    {
+        $tentor = $this->tentor();
+        foreach (['/', '/jadwal', '/absensi', '/rapor', '/akun'] as $url) {
+            $this->actingAs($tentor)->get($url)->assertOk();
+        }
+        foreach (['/siswa', '/spp', '/kas', '/pengaturan', '/jadwal/create'] as $url) {
+            $this->actingAs($tentor)->get($url)->assertRedirect('/');
+        }
+        // Kelas yang tidak diajar tentor ini ditolak
+        $bukanKelasnya = Program::whereNotIn('id', $tentor->programDiajar())->first();
+        $this->actingAs($tentor)->get("/absensi/{$bukanKelasnya->id}")->assertForbidden();
+        $this->actingAs($tentor)->get("/rapor/{$bukanKelasnya->id}/nilai")->assertForbidden();
+    }
+
+    public function test_jadwal_contoh_punya_bentrok_dan_peringatan_muncul(): void
+    {
+        $peta = Jadwal::petaBentrok(Jadwal::with(['program', 'tentor', 'ruangan'])->get());
+        $this->assertCount(4, $peta); // 2 pasang bentrok = 4 jadwal
+
+        $ahmad = User::where('name', 'Ahmad Fauzi')->first();
+        $this->actingAs($this->admin())->post('/jadwal', [
+            'hari' => 2, 'jam_mulai' => '18:00', 'jam_selesai' => '19:00',
+            'program_id' => Program::first()->id, 'user_id' => $ahmad->id,
+        ])->assertSessionHas('peringatan', fn ($p) => str_contains($p, 'BENTROK'));
+    }
+
+    public function test_jam_kosong_ruangan(): void
+    {
+        $this->assertSame(['15:30–16:00', '17:30–20:00'],
+            JadwalController::jamKosong([['14:00', '15:30'], ['16:00', '17:30']], '14:00', '20:00'));
+        $this->assertSame([], JadwalController::jamKosong([['14:00', '20:00']], '14:00', '20:00'));
+    }
+
+    public function test_bayar_spp_otomatis_masuk_kas_dan_batal_menghapusnya(): void
+    {
+        $bulan = now()->format('Y-m');
+        $siswa = Siswa::belumBayar($bulan)->with('program')->first();
+        $this->assertNotNull($siswa, 'Data contoh harus punya siswa yang belum bayar bulan ini');
+        $saldo = Kas::saldoTotal();
+
+        $this->actingAs($this->admin())->post('/spp', [
+            'siswa_id' => $siswa->id, 'bulan' => $bulan, 'jumlah_bulan' => 2,
+            'nominal' => 150000, 'tanggal_bayar' => today()->toDateString(),
+        ])->assertSessionHas('wa_kuitansi');
+
+        $this->assertSame(2, Pembayaran::where('siswa_id', $siswa->id)->where('bulan', '>=', $bulan)->count());
+        $this->assertSame($saldo + 300000, Kas::saldoTotal());
+        $this->assertFalse(Siswa::belumBayar($bulan)->whereKey($siswa->id)->exists());
+
+        $p = Pembayaran::where('siswa_id', $siswa->id)->where('bulan', $bulan)->first();
+        $this->delete("/spp/{$p->id}")->assertRedirect();
+        $this->assertSame($saldo + 150000, Kas::saldoTotal());
+    }
+
+    public function test_link_wa_tagihan_memakai_template(): void
+    {
+        $this->actingAs($this->admin())->get('/spp')->assertOk()->assertSee('https://wa.me/62', false);
+    }
+
+    public function test_tentor_mengisi_absensi(): void
+    {
+        $tentor = $this->tentor();
+        $program = Program::whereIn('id', $tentor->programDiajar())->first();
+        $siswa = $program->siswaAktif()->get();
+        $tanggal = today()->subDays(1)->toDateString();
+
+        $this->actingAs($tentor)->post("/absensi/{$program->id}", [
+            'tanggal' => $tanggal,
+            'siswa' => $siswa->pluck('id')->all(),
+            'hadir' => [$siswa[0]->id => $siswa[0]->id],
+            'izin' => [$siswa[1]->id => $siswa[1]->id],
+        ])->assertRedirect();
+
+        $status = Absensi::where('program_id', $program->id)->whereDate('tanggal', $tanggal)->pluck('status', 'siswa_id');
+        $this->assertSame('hadir', $status[$siswa[0]->id]);
+        $this->assertSame('izin', $status[$siswa[1]->id]);
+        $this->assertSame('alpa', $status[$siswa[2]->id]);
+
+        $this->actingAs($tentor)->post("/absensi/{$program->id}", [
+            'tanggal' => today()->addDay()->toDateString(), 'siswa' => [],
+        ])->assertSessionHasErrors('tanggal');
+    }
+
+    public function test_isi_nilai_dan_cetak_pdf_rapor(): void
+    {
+        $program = Program::first();
+        $siswa = $program->siswaAktif()->first();
+
+        $this->actingAs($this->admin())->post("/rapor/{$program->id}/nilai", [
+            'nilai' => [$siswa->id => [0 => 95, 1 => 88]],
+            'catatan' => [$siswa->id => 'Hebat sekali.'],
+        ])->assertRedirect();
+        $rapor = Rapor::where('siswa_id', $siswa->id)->first();
+        $this->assertSame(95, $rapor->nilai['Pemahaman Materi']);
+        $this->assertSame('Hebat sekali.', $rapor->catatan);
+
+        $res = $this->get("/rapor/{$program->id}/cetak")->assertOk();
+        $this->assertSame('application/pdf', $res->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF', $res->getContent());
+        // 1 halaman per siswa
+        $this->assertSame($program->siswaAktif()->count(), preg_match_all('/\/Type\s*\/Page[^s]/', $res->getContent()));
+
+        $this->get(URL::signedRoute('rapor.publik', ['siswa' => $siswa->id, 'ta' => '2026/2027', 'sem' => 'Ganjil']))->assertOk();
+        auth()->logout();
+        $this->get("/r/{$siswa->id}?ta=2026/2027&sem=Ganjil")->assertForbidden(); // tanpa tanda tangan
+    }
+
+    public function test_import_siswa_dari_excel(): void
+    {
+        $sheet = (new Spreadsheet)->getActiveSheet();
+        $sheet->fromArray([
+            ['No', 'Nama Siswa', 'Kelas', 'No HP Ortu', 'Tgl Masuk'],
+            [1, 'Budi Santoso', 'Calistung', '6281299998888', '01/08/2025'],
+            [2, 'Citra Kirana', 'Kelas Tahfiz', 81377776666, ''],
+            [3, 'Tanpa Nomor', 'Calistung', '', ''],
+        ]);
+        $file = tempnam(sys_get_temp_dir(), 'imp').'.xlsx';
+        (new Xlsx($sheet->getParent()))->save($file);
+
+        $this->actingAs($this->admin())->post('/siswa/import', [
+            'berkas' => new UploadedFile($file, 'siswa.xlsx', null, null, true),
+        ])->assertOk()->assertSee('2 siswa')->assertSee('Kelas Tahfiz');
+
+        $budi = Siswa::where('nama', 'Budi Santoso')->first();
+        $this->assertSame('081299998888', $budi->no_wa_ortu);
+        $this->assertSame('2025-08-01', $budi->tanggal_masuk->toDateString());
+        $this->assertSame('081377776666', Siswa::where('nama', 'Citra Kirana')->value('no_wa_ortu'));
+        $this->assertTrue(Program::where('nama', 'Kelas Tahfiz')->exists());
+    }
+
+    public function test_tambah_siswa_hanya_wajib_nama_dan_wa(): void
+    {
+        $this->actingAs($this->admin())->post('/siswa', ['nama' => 'Siswa Baru'])->assertSessionHasErrors('no_wa_ortu');
+        $this->post('/siswa', ['nama' => 'Siswa Baru', 'no_wa_ortu' => '0812 1111 2222'])->assertRedirect('/siswa');
+        $this->assertSame('081211112222', Siswa::where('nama', 'Siswa Baru')->value('no_wa_ortu'));
+    }
+}
