@@ -60,6 +60,33 @@ php artisan serve
 
 Setelah masuk, isi menu **Pengaturan** (identitas, kelas & SPP, ruangan, tentor, rapor).
 
+## Deploy ke server
+
+1. Arahkan *document root* domain ke folder **`public/`** (bukan ke folder proyek).
+2. Di server (butuh PHP 8.2+, Composer, MySQL):
+
+   ```bash
+   git clone <alamat-repo> bimbel && cd bimbel
+   composer install --no-dev --optimize-autoloader
+   cp .env.example .env
+   ```
+
+3. Edit `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://domain-anda`,
+   serta `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` sesuai database di server.
+4. Lanjutkan:
+
+   ```bash
+   php artisan key:generate
+   php artisan migrate --force
+   php artisan bimbel:admin            # atau: php artisan demo:reset --paksa  (untuk uji coba)
+   php artisan config:cache && php artisan route:cache && php artisan view:cache
+   ```
+
+5. Pastikan folder `storage/`, `bootstrap/cache/`, dan `public/uploads/` bisa ditulis oleh web server
+   (mis. `chmod -R 775 storage bootstrap/cache public/uploads`).
+
+Update berikutnya: `git pull && composer install --no-dev -o && php artisan migrate --force && php artisan optimize`.
+
 ## Data contoh
 
 `php artisan demo:reset` **menghapus semua data** lalu mengisi ulang data contoh yang terlihat seperti
