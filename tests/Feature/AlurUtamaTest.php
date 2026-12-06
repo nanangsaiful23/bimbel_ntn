@@ -11,6 +11,7 @@ use App\Models\Program;
 use App\Models\Rapor;
 use App\Models\Siswa;
 use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -193,6 +194,28 @@ class AlurUtamaTest extends TestCase
         $this->get(URL::signedRoute('rapor.publik', ['siswa' => $siswa->id, 'ta' => '2026/2027', 'sem' => 'Ganjil']))->assertOk();
         auth()->logout();
         $this->get("/r/{$siswa->id}?ta=2026/2027&sem=Ganjil")->assertForbidden(); // tanpa tanda tangan
+    }
+
+    public function test_cetak_rapor_per_siswa(): void
+    {
+        $program = Program::first();
+        $siswa = $program->siswaAktif()->first();
+
+        $this->actingAs($this->admin())->get('/rapor')->assertOk()
+            ->assertSee('Cetak per siswa')->assertSee(route('rapor.siswa', $siswa), false);
+
+        $res = $this->get("/rapor/siswa/{$siswa->id}")->assertOk();
+        $this->assertSame('application/pdf', $res->headers->get('content-type'));
+        $this->assertSame(1, preg_match_all('/\/Type\s*\/Page[^s]/', $res->getContent()));
+    }
+
+    public function test_pdf_gagal_tampil_penjelasan_bukan_halaman_kosong(): void
+    {
+        Pdf::shouldReceive('loadView')->andThrow(new \RuntimeException('Contoh kesalahan dompdf'));
+        $siswa = Siswa::where('status', 'aktif')->first();
+
+        $this->actingAs($this->admin())->get("/rapor/siswa/{$siswa->id}")
+            ->assertStatus(500)->assertSee('Rapor belum bisa dicetak')->assertSee('Contoh kesalahan dompdf');
     }
 
     public function test_import_siswa_dari_excel(): void

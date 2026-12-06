@@ -87,7 +87,8 @@ class Pengaturan extends Model
         if (! $path || ! is_file($file = public_path('uploads/'.$path))) {
             return null;
         }
-        $mime = mime_content_type($file) ?: 'image/png';
+        // getimagesize() bawaan PHP; tidak butuh ekstensi fileinfo yang sering mati di hosting.
+        $mime = @getimagesize($file)['mime'] ?? 'image/png';
 
         return 'data:'.$mime.';base64,'.base64_encode(file_get_contents($file));
     }

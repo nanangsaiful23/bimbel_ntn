@@ -28,10 +28,23 @@
             <a class="tombol kecil" href="{{ route('rapor.nilai', $p) }}"><x-ikon n="ubah" /> Isi Nilai</a>
             <a class="tombol garis kecil" href="{{ route('rapor.cetak', $p) }}" target="_blank"><x-ikon n="cetak" /> Cetak semua</a>
           </div>
+          @if ($p->siswaAktif->isNotEmpty())
+            <details class="per-siswa">
+              <summary>Cetak per siswa ({{ $p->siswaAktif->count() }})</summary>
+              <ul class="daftar">
+                @foreach ($p->siswaAktif as $s)
+                  <li>
+                    <span class="isi">{{ $s->nama }}</span>
+                    <a class="tombol garis kecil" href="{{ route('rapor.siswa', $s) }}" target="_blank" aria-label="Cetak rapor {{ $s->nama }}"><x-ikon n="cetak" /> Cetak</a>
+                  </li>
+                @endforeach
+              </ul>
+            </details>
+          @endif
         </li>
       @endforeach
     </ul>
   @endif
 </div>
-<p class="redup kecil">"Cetak semua" menghasilkan 1 file PDF berisi 1 halaman A4 per siswa.</p>
+<p class="redup kecil">"Cetak semua" menghasilkan 1 file PDF berisi 1 halaman A4 per siswa. Untuk rapor satu anak saja, buka "Cetak per siswa".</p>
 @endsection

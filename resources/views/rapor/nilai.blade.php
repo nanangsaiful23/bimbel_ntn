@@ -41,7 +41,7 @@
                 @endforeach
                 <td><textarea name="catatan[{{ $s->id }}]" maxlength="500" aria-label="Catatan {{ $s->nama }}" placeholder="Perkembangan, saran untuk orang tua…">{{ old("catatan.$s->id", $r?->catatan) }}</textarea></td>
                 <td class="nowrap">
-                  <a class="tombol garis kecil" href="{{ route('rapor.siswa', $s) }}" target="_blank" aria-label="PDF rapor {{ $s->nama }}"><x-ikon n="rapor" /></a>
+                  <a class="tombol garis kecil" href="{{ route('rapor.siswa', $s) }}" target="_blank" aria-label="Cetak rapor {{ $s->nama }}"><x-ikon n="cetak" /> Cetak</a>
                   <a class="tombol wa kecil" href="{{ $linkWa[$s->id] }}" target="_blank" rel="noopener" aria-label="Kirim rapor {{ $s->nama }} ke WA"><x-ikon n="wa" /></a>
                 </td>
               </tr>

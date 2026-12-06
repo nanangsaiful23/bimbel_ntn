@@ -12,6 +12,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use RuntimeException;
+use Throwable;
 
 class RaporController extends Controller
 {
@@ -21,6 +23,7 @@ class RaporController extends Controller
         $bimbel = Pengaturan::aktif();
 
         $programs = Program::withCount(['siswas' => fn ($q) => $q->where('status', 'aktif')])
+            ->with('siswaAktif:id,program_id,nama')
             ->when(! $user->isAdmin(), fn ($q) => $q->whereIn('id', $user->programDiajar()))
             ->orderBy('nama')->get();
 
@@ -109,8 +112,8 @@ class RaporController extends Controller
         $this->cekAkses($program);
         $bimbel = Pengaturan::aktif();
 
-        return $this->pdf($program->siswaAktif()->with('program')->get(), $bimbel->tahun_ajaran, $bimbel->semester)
-            ->stream('Rapor '.Str::slug($program->nama).' '.Str::slug($bimbel->semester.' '.$bimbel->tahun_ajaran).'.pdf');
+        return $this->kirimPdf($program->siswaAktif()->with('program')->get(), $bimbel->tahun_ajaran, $bimbel->semester,
+            'Rapor '.Str::slug($program->nama).' '.Str::slug($bimbel->semester.' '.$bimbel->tahun_ajaran).'.pdf');
     }
 
     public function cetakSiswa(Siswa $siswa)
@@ -119,8 +122,8 @@ class RaporController extends Controller
         abort_unless($user->isAdmin() || ($siswa->program_id && $user->bolehAksesProgram($siswa->program_id)), 403);
         $bimbel = Pengaturan::aktif();
 
-        return $this->pdf(collect([$siswa->load('program')]), $bimbel->tahun_ajaran, $bimbel->semester)
-            ->stream('Rapor '.Str::slug($siswa->nama).'.pdf');
+        return $this->kirimPdf(collect([$siswa->load('program')]), $bimbel->tahun_ajaran, $bimbel->semester,
+            'Rapor '.Str::slug($siswa->nama).'.pdf');
     }
 
     /** Dibuka orang tua dari link WA (link bertanda tangan, tidak bisa diubah-ubah). */
@@ -129,8 +132,33 @@ class RaporController extends Controller
         $ta = (string) $request->query('ta');
         $sem = (string) $request->query('sem');
 
-        return $this->pdf(collect([$siswa->load('program')]), $ta, $sem)
-            ->download('Rapor '.Str::slug($siswa->nama).'.pdf');
+        return $this->kirimPdf(collect([$siswa->load('program')]), $ta, $sem, 'Rapor '.Str::slug($siswa->nama).'.pdf', unduh: true);
+    }
+
+    /**
+     * Buat PDF lalu kirim ke browser. Jika server belum siap (ekstensi PHP belum aktif, dll.)
+     * tampilkan halaman penjelasan, bukan "500 Server Error" kosong.
+     */
+    private function kirimPdf(Collection $siswas, string $tahunAjaran, string $semester, string $namaFile, bool $unduh = false)
+    {
+        $kurang = array_values(array_filter(['dom', 'mbstring'], fn ($e) => ! extension_loaded($e)));
+
+        try {
+            if ($kurang) {
+                throw new RuntimeException('Ekstensi PHP untuk membuat PDF belum aktif: '.implode(', ', $kurang).'.');
+            }
+            $pdf = $this->pdf($siswas, $tahunAjaran, $semester);
+
+            return $unduh ? $pdf->download($namaFile) : $pdf->stream($namaFile);
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->view('rapor.gagal', [
+                'kurang' => $kurang,
+                'tanpaGd' => ! extension_loaded('gd'),
+                'detail' => $e->getMessage(),
+            ], 500);
+        }
     }
 
     private function pdf(Collection $siswas, string $tahunAjaran, string $semester)
@@ -156,8 +184,9 @@ class RaporController extends Controller
             'kolom' => $bimbel->kolomNilai(),
             'tahunAjaran' => $tahunAjaran,
             'semester' => $semester,
-            'logo' => $bimbel->dataUri($bimbel->logo),
-            'ttd' => $bimbel->dataUri($bimbel->ttd),
+            // Tanpa ekstensi gd, dompdf tidak bisa membaca gambar PNG: rapor tetap dicetak tanpa logo/ttd.
+            'logo' => extension_loaded('gd') ? $bimbel->dataUri($bimbel->logo) : null,
+            'ttd' => extension_loaded('gd') ? $bimbel->dataUri($bimbel->ttd) : null,
         ])->setPaper('a4', 'portrait')
             ->setOption(['isFontSubsettingEnabled' => true, 'isRemoteEnabled' => false]); // PDF lebih kecil untuk dikirim via WA
     }

@@ -195,6 +195,10 @@ a.stat:hover { text-decoration: none; border-color: #b9d6d0; }
 .daftar .isi b, .daftar .isi .nama { display: block; overflow: hidden; text-overflow: ellipsis; }
 .daftar .aksi { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
 details > summary { cursor: pointer; font-weight: 600; margin-top: .25rem; }
+.daftar details.per-siswa { flex: 1 1 100%; }
+.daftar details.per-siswa > summary { font-size: .9rem; color: var(--utama); padding: .3rem 0; }
+.daftar details.per-siswa .daftar { margin-top: .4rem; border: 1px solid var(--garis); border-radius: 10px; }
+.daftar details.per-siswa .daftar > li { padding: .5rem .75rem; }
 .daftar a.baris { color: inherit; }
 .kosong { padding: 2rem 1rem; text-align: center; color: var(--redup); }
 
