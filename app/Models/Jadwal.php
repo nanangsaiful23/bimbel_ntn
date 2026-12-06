@@ -87,6 +87,70 @@ class Jadwal extends Model
         return $pesan;
     }
 
+    /** "16:30" => 990 (menit sejak 00:00) */
+    public static function keMenit(string $jam): int
+    {
+        [$h, $m] = array_map('intval', explode(':', substr($jam, 0, 5)));
+
+        return $h * 60 + $m;
+    }
+
+    /**
+     * Posisi tiap jadwal di tampilan garis waktu (kalender mingguan).
+     * Kelas yang jamnya beririsan di hari yang sama diletakkan berdampingan,
+     * sehingga bentrok terlihat sejajar. Hasil: [hari => [[jadwal, atas%, tinggi%, kiri%, lebar%], ...]].
+     */
+    public static function tataLetak(Collection $jadwals, int $menitAwal, int $menitAkhir): array
+    {
+        $total = max(1, $menitAkhir - $menitAwal);
+        $hasil = [];
+
+        foreach ($jadwals->groupBy('hari') as $hari => $daftar) {
+            // 1. Kelompokkan jadwal yang saling beririsan (berantai).
+            $kelompok = [];
+            $sekarang = [];
+            $batas = '';
+            foreach ($daftar->sortBy(fn ($j) => $j->mulai().$j->selesai())->values() as $j) {
+                if ($sekarang && $j->mulai() >= $batas) {
+                    $kelompok[] = $sekarang;
+                    $sekarang = [];
+                    $batas = '';
+                }
+                $sekarang[] = $j;
+                $batas = max($batas, $j->selesai());
+            }
+            if ($sekarang) {
+                $kelompok[] = $sekarang;
+            }
+
+            // 2. Dalam satu kelompok, bagi ke lajur berdampingan.
+            foreach ($kelompok as $grup) {
+                $lajur = [];   // nomor lajur => jam selesai terakhir di lajur itu
+                $posisi = [];
+                foreach ($grup as $j) {
+                    $l = 0;
+                    while (isset($lajur[$l]) && $lajur[$l] > $j->mulai()) {
+                        $l++;
+                    }
+                    $lajur[$l] = $j->selesai();
+                    $posisi[] = [$j, $l];
+                }
+                $jumlahLajur = count($lajur);
+                foreach ($posisi as [$j, $l]) {
+                    $hasil[$hari][] = [
+                        'jadwal' => $j,
+                        'atas' => round((self::keMenit($j->mulai()) - $menitAwal) / $total * 100, 3),
+                        'tinggi' => round($j->durasiMenit() / $total * 100, 3),
+                        'kiri' => round($l / $jumlahLajur * 100, 3),
+                        'lebar' => round(100 / $jumlahLajur, 3),
+                    ];
+                }
+            }
+        }
+
+        return $hasil;
+    }
+
     /** Peta id jadwal => pesan bentrok, untuk semua jadwal sekaligus. */
     public static function petaBentrok(Collection $semua): array
     {

@@ -24,19 +24,21 @@ class JadwalController extends Controller
             ->when($request->ruangan, fn ($c, $id) => $c->where('ruangan_id', (int) $id))
             ->when($request->program, fn ($c, $id) => $c->where('program_id', (int) $id));
 
-        $hariTampil = collect(Pengaturan::aktif()->hariBuka())->merge($jadwals->pluck('hari'))->unique()->sort()->values();
-        $slots = $jadwals->map(fn ($j) => $j->jam())->unique()->sort()->values();
+        $bimbel = Pengaturan::aktif();
+        $hariTampil = collect($bimbel->hariBuka())->merge($jadwals->pluck('hari'))->unique()->sort()->values();
 
-        $grid = [];
-        foreach ($jadwals as $j) {
-            $grid[$j->jam()][$j->hari][] = $j;
-        }
+        // Rentang garis waktu: jam buka–tutup, diperlebar bila ada jadwal di luar itu; dibulatkan ke jam penuh.
+        $menitAwal = min(Jadwal::keMenit($bimbel->jam_buka), ...$jadwals->map(fn ($j) => Jadwal::keMenit($j->mulai()))->push(24 * 60)->all());
+        $menitAkhir = max(Jadwal::keMenit($bimbel->jam_tutup), ...$jadwals->map(fn ($j) => Jadwal::keMenit($j->selesai()))->push(0)->all());
+        $menitAwal = intdiv($menitAwal, 60) * 60;
+        $menitAkhir = (int) ceil($menitAkhir / 60) * 60;
 
         return view('jadwal.index', [
             'jadwals' => $jadwals,
             'perHari' => $jadwals->groupBy('hari')->sortKeys(),
-            'grid' => $grid,
-            'slots' => $slots,
+            'tataLetak' => Jadwal::tataLetak($jadwals, $menitAwal, $menitAkhir),
+            'jamAwal' => intdiv($menitAwal, 60),
+            'jamAkhir' => intdiv($menitAkhir, 60),
             'hariTampil' => $hariTampil,
             'bentrok' => $bentrok,
             'tentors' => User::where('aktif', true)->orderBy('name')->get(),

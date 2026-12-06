@@ -95,6 +95,25 @@ class AlurUtamaTest extends TestCase
         ])->assertSessionHas('peringatan', fn ($p) => str_contains($p, 'BENTROK'));
     }
 
+    public function test_jadwal_beririsan_tampil_berdampingan(): void
+    {
+        $buat = fn ($id, $mulai, $selesai) => (new Jadwal(['hari' => 3, 'jam_mulai' => $mulai, 'jam_selesai' => $selesai]))->forceFill(['id' => $id]);
+        $tata = Jadwal::tataLetak(collect([
+            $buat(1, '16:00', '17:30'),
+            $buat(2, '16:30', '18:00'),   // beririsan dengan 1
+            $buat(3, '14:00', '15:30'),   // berdiri sendiri
+        ]), 14 * 60, 20 * 60);
+
+        $per = collect($tata[3])->keyBy(fn ($t) => $t['jadwal']->id);
+        $this->assertEquals(50, $per[1]['lebar']);
+        $this->assertEquals(50, $per[2]['lebar']);
+        $this->assertNotEquals($per[1]['kiri'], $per[2]['kiri']);
+        $this->assertEquals(100, $per[3]['lebar']);
+        // 16:30 dari rentang 14:00–20:00 = 150/360 menit
+        $this->assertEqualsWithDelta(41.667, $per[2]['atas'], 0.01);
+        $this->assertEqualsWithDelta(25, $per[2]['tinggi'], 0.01);
+    }
+
     public function test_jam_kosong_ruangan(): void
     {
         $this->assertSame(['15:30–16:00', '17:30–20:00'],

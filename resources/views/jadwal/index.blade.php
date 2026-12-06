@@ -47,24 +47,35 @@
 @if ($jadwals->isEmpty())
   <div class="kartu kosong">Belum ada jadwal.</div>
 @else
-  {{-- Layar lebar: tabel hari × jam --}}
+  {{-- Layar lebar: garis waktu mingguan. Kelas yang jamnya beririsan tampil berdampingan. --}}
+  @php $jumlahJam = max(1, $jamAkhir - $jamAwal); @endphp
   <div class="kartu rapat tampil-lebar">
     <div class="tabel-wrap">
-      <table class="tabel grid-jadwal">
-        <thead><tr><th>Jam</th>@foreach ($hariTampil as $h)<th>{{ \App\Models\Jadwal::HARI[$h] }}</th>@endforeach</tr></thead>
-        <tbody>
-          @foreach ($slots as $slot)
-            <tr>
-              <td class="jam">{{ $slot }}</td>
-              @foreach ($hariTampil as $h)
-                <td>@foreach ($grid[$slot][$h] ?? [] as $j) @include('jadwal._slot') @endforeach</td>
+      <div class="kalender" style="--kolom: {{ $hariTampil->count() }}; --jumlah-jam: {{ $jumlahJam }}">
+        <div class="kal-kepala">
+          <div></div>
+          @foreach ($hariTampil as $h)<div>{{ \App\Models\Jadwal::HARI[$h] }}</div>@endforeach
+        </div>
+        <div class="kal-badan">
+          <div class="kal-jam">
+            @for ($jam = $jamAwal; $jam < $jamAkhir; $jam++)
+              <span style="top: {{ ($jam - $jamAwal) / $jumlahJam * 100 }}%">{{ sprintf('%02d:00', $jam) }}</span>
+            @endfor
+          </div>
+          @foreach ($hariTampil as $h)
+            <div class="kal-hari">
+              @foreach ($tataLetak[$h] ?? [] as $t)
+                <div class="kal-item {{ $t['lebar'] < 50 ? 'sempit' : '' }}" style="top: {{ $t['atas'] }}%; height: {{ $t['tinggi'] }}%; left: {{ $t['kiri'] }}%; width: {{ $t['lebar'] }}%">
+                  @include('jadwal._slot', ['j' => $t['jadwal'], 'denganJam' => true])
+                </div>
               @endforeach
-            </tr>
+            </div>
           @endforeach
-        </tbody>
-      </table>
+        </div>
+      </div>
     </div>
   </div>
+  <p class="redup kecil tampil-lebar">Kotak yang berdampingan berarti jamnya beririsan. Merah = bentrok (tentor atau ruangan sama).</p>
 
   {{-- HP: daftar per hari --}}
   <div class="tampil-hp">

@@ -258,10 +258,6 @@ table.tabel { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .tabel th.lengket { background: #f7f8f6; }
 
 /* ---------- Jadwal ---------- */
-.grid-jadwal { min-width: 760px; }
-.grid-jadwal th, .grid-jadwal td { border: 1px solid var(--garis); }
-.grid-jadwal td { padding: .35rem; width: 15%; }
-.grid-jadwal td.jam { width: 90px; font-weight: 600; white-space: nowrap; background: #f7f8f6; font-size: .85rem; }
 .slot {
   display: block; padding: .45rem .55rem; border-radius: 10px; margin-bottom: .3rem;
   background: var(--utama-muda); border-left: 4px solid var(--utama); color: var(--teks); font-size: .82rem; line-height: 1.35;
@@ -269,7 +265,30 @@ table.tabel { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .slot:last-child { margin-bottom: 0; }
 .slot:hover { text-decoration: none; filter: brightness(.97); }
 .slot b { display: block; font-size: .88rem; }
+.slot .slot-detail .badge, .slot > .badge { margin-top: .15rem; }
 .slot.bentrok { background: var(--merah-muda); border-left-color: var(--merah); }
+/* Garis waktu mingguan (layar lebar) */
+.kalender { --tinggi-jam: 76px; min-width: 900px; }
+.kal-kepala, .kal-badan { display: grid; grid-template-columns: 58px repeat(var(--kolom), minmax(0, 1fr)); }
+.kal-kepala > div { padding: .6rem .5rem; background: #f7f8f6; border-bottom: 1px solid var(--garis); border-left: 1px solid var(--garis); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; color: var(--redup); text-align: center; }
+.kal-kepala > div:first-child { border-left: 0; }
+.kal-badan {
+  position: relative; height: calc(var(--jumlah-jam) * var(--tinggi-jam));
+  background-image: linear-gradient(to bottom, var(--garis) 1px, transparent 1px),
+                    linear-gradient(to bottom, #f1f2ef 1px, transparent 1px);
+  background-size: 100% var(--tinggi-jam), 100% calc(var(--tinggi-jam) / 2);
+}
+.kal-jam { position: relative; }
+.kal-jam span { position: absolute; right: .45rem; transform: translateY(2px); font-size: .75rem; font-weight: 600; color: var(--redup); font-variant-numeric: tabular-nums; }
+.kal-hari { position: relative; border-left: 1px solid var(--garis); }
+.kal-item { position: absolute; padding: 2px 3px; }
+.kal-item .slot { height: 100%; margin: 0; overflow: hidden; font-size: .76rem; padding: .3rem .45rem; }
+.kal-item .slot b { font-size: .8rem; }
+.kal-item.sempit .slot-detail { display: none; }
+.kal-item.sempit .slot { padding: .25rem .3rem; }
+.kal-item.sempit .slot b { font-size: .74rem; overflow-wrap: anywhere; }
+.slot-jam { display: block; font-weight: 700; font-size: .72rem; color: var(--utama-gelap); font-variant-numeric: tabular-nums; }
+.slot.bentrok .slot-jam { color: var(--merah); }
 .hari-blok h3 { padding: .75rem 1rem; background: #f7f8f6; border-bottom: 1px solid var(--garis); font-size: .95rem; }
 .tampil-hp { display: block; }
 .tampil-lebar { display: none; }
