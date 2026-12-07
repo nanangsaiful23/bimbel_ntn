@@ -7,12 +7,14 @@ use App\Models\Absensi;
 use App\Models\Jadwal;
 use App\Models\Kas;
 use App\Models\Pembayaran;
+use App\Models\Pengaturan;
 use App\Models\Program;
 use App\Models\Rapor;
 use App\Models\Siswa;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Database\Seeders\DemoSeeder;
+use Dompdf\Dompdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\URL;
@@ -207,6 +209,50 @@ class AlurUtamaTest extends TestCase
         $res = $this->get("/rapor/siswa/{$siswa->id}")->assertOk();
         $this->assertSame('application/pdf', $res->headers->get('content-type'));
         $this->assertSame(1, preg_match_all('/\/Type\s*\/Page[^s]/', $res->getContent()));
+    }
+
+    /**
+     * Tanda tangan harus benar-benar tercetak di dalam halaman dan tidak tertimpa isi,
+     * juga saat kolom nilai maksimal (12) dan catatan tentor penuh (500 huruf).
+     */
+    public function test_tanda_tangan_rapor_tercetak_di_dalam_halaman(): void
+    {
+        $siswa = Siswa::where('status', 'aktif')->with('program')->first();
+        $bimbel = Pengaturan::aktif();
+
+        foreach ([5, 7, 8, 12] as $jumlah) {
+            $kolom = array_map(fn ($i) => "Aspek penilaian nomor $i", range(1, $jumlah));
+            $rapor = new Rapor(['nilai' => array_fill_keys($kolom, 88), 'catatan' => str_repeat('Ananda aktif dan rajin di kelas. ', 15)]);
+            $html = view('rapor.pdf', [
+                'siswas' => collect([$siswa]), 'rapor' => collect([$siswa->id => $rapor]), 'kehadiran' => collect(),
+                'kolom' => $kolom, 'tahunAjaran' => $bimbel->tahun_ajaran, 'semester' => $bimbel->semester,
+                'logo' => null, 'ttd' => null,
+            ])->render();
+
+            $posisi = [];
+            $dompdf = new Dompdf;
+            $dompdf->setCallbacks([['event' => 'end_frame', 'f' => function ($frame) use (&$posisi) {
+                $node = $frame->get_node();
+                $kelas = $node instanceof \DOMElement ? $node->getAttribute('class') : '';
+                [, $y] = $frame->get_position();
+                $bawah = $y + $frame->get_margin_height();
+                if (str_starts_with($kelas, 'halaman')) {
+                    $posisi['halaman'] = $bawah;
+                } elseif ($kelas === 'catatan') {
+                    $posisi['catatan'] = $bawah;
+                } elseif ($kelas === 'ttd') {
+                    $posisi['ttd_atas'] = $y;
+                    $posisi['ttd_bawah'] = $bawah;
+                }
+            }]]);
+            $dompdf->loadHtml($html);
+            $dompdf->setPaper('a4', 'portrait');
+            $dompdf->render();
+
+            $this->assertSame(1, $dompdf->getCanvas()->get_page_count(), "$jumlah kolom: harus 1 halaman");
+            $this->assertLessThanOrEqual($posisi['halaman'], $posisi['ttd_bawah'], "$jumlah kolom: tanda tangan keluar halaman");
+            $this->assertLessThan($posisi['ttd_atas'], $posisi['catatan'], "$jumlah kolom: catatan menabrak tanda tangan");
+        }
     }
 
     public function test_pdf_gagal_tampil_penjelasan_bukan_halaman_kosong(): void

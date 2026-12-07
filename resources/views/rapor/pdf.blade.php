@@ -31,10 +31,15 @@
   table.hadir { border-collapse: collapse; margin-bottom: 4mm; }
   table.hadir td { border: .6pt solid #333; padding: 1.4mm 4mm; }
   .catatan { border: .6pt solid #333; height: 30mm; padding: 2.5mm 3mm; font-size: 9.5pt; line-height: 1.45; overflow: hidden; }
-  .ttd { position: absolute; bottom: 0; left: 0; right: 0; width: 100%; border-collapse: collapse; }
-  .ttd td { width: 50%; text-align: center; vertical-align: top; font-size: 10pt; }
-  .ttd .ruang { height: 22mm; }
-  .ttd .ruang img { max-height: 22mm; max-width: 50mm; }
+  /* Tanda tangan dipaku dari ATAS (top), bukan bottom: dompdf salah menaruh bottom:0 di luar halaman. */
+  .ttd { position: absolute; top: 230mm; left: 0; width: 100%; border-collapse: collapse; }
+  .ttd td { width: 50%; text-align: center; vertical-align: top; font-size: 9.5pt; }
+  .ttd .ruang { height: 18mm; }
+  .ttd .ruang img { max-height: 18mm; max-width: 50mm; }
+  /* Kolom nilai banyak (8–12): baris tabel dirapatkan agar tidak menabrak tanda tangan. */
+  .rapat table.nilai th, .rapat table.nilai td { padding: .5mm 2.2mm; font-size: 9pt; }
+  .rapat .sub { margin-bottom: 3mm; }
+  .rapat .catatan { height: 26mm; }
   .ttd .nama-ttd { font-weight: bold; text-decoration: underline; }
   .ket { font-size: 8pt; color: #444; }
 </style>
@@ -46,7 +51,7 @@
     $h = $kehadiran[$s->id] ?? collect();
     $nilaiAda = collect($kolom)->map(fn ($k) => $r?->nilai[$k] ?? null)->filter(fn ($v) => $v !== null);
   @endphp
-  <div class="halaman">
+  <div class="halaman{{ count($kolom) > 7 ? ' rapat' : '' }}">
     <table class="kop">
       <tr>
         @if ($logo)<td class="logo"><img src="{{ $logo }}" alt=""></td>@endif
