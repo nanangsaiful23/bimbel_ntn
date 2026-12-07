@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\JadwalController;
 use App\Http\Controllers\KasController;
 use App\Http\Controllers\PembayaranController;
+use App\Http\Controllers\PendaftaranController;
 use App\Http\Controllers\Pengaturan\PengaturanController;
 use App\Http\Controllers\Pengaturan\ProgramController;
 use App\Http\Controllers\Pengaturan\RuanganController;
@@ -22,6 +23,11 @@ Route::middleware('guest')->group(function () {
 
 // Link rapor yang dikirim ke WA orang tua (bertanda tangan digital, tanpa login).
 Route::get('/r/{siswa}', [RaporController::class, 'unduhPublik'])->name('rapor.publik')->middleware('signed');
+
+// Formulir pendaftaran online: link dibagikan admin, diisi orang tua tanpa login.
+Route::get('/daftar', [PendaftaranController::class, 'form'])->name('daftar');
+Route::post('/daftar', [PendaftaranController::class, 'kirim'])->middleware('throttle:5,1');
+Route::get('/daftar/terkirim', [PendaftaranController::class, 'terkirim'])->name('daftar.terkirim');
 
 Route::middleware('auth')->group(function () {
     Route::post('/keluar', [AuthController::class, 'keluar'])->name('logout');
@@ -45,6 +51,10 @@ Route::middleware('auth')->group(function () {
 
     // ---- Menu khusus admin/pemilik ----
     Route::middleware('admin')->group(function () {
+        Route::get('/siswa/pendaftar', [PendaftaranController::class, 'index'])->name('pendaftar.index');
+        Route::get('/siswa/pendaftar/{pendaftaran}', [PendaftaranController::class, 'show'])->name('pendaftar.show');
+        Route::post('/siswa/pendaftar/{pendaftaran}', [PendaftaranController::class, 'terima'])->name('pendaftar.terima');
+        Route::delete('/siswa/pendaftar/{pendaftaran}', [PendaftaranController::class, 'destroy'])->name('pendaftar.destroy');
         Route::get('/siswa/import', [SiswaController::class, 'importForm'])->name('siswa.import');
         Route::post('/siswa/import', [SiswaController::class, 'import']);
         Route::get('/siswa/import/contoh', [SiswaController::class, 'contohExcel'])->name('siswa.contoh');

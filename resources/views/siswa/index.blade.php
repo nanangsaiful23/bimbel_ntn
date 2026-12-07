@@ -4,6 +4,8 @@
 <div class="kepala-hal">
   <h1>Data Siswa</h1>
   <div class="aksi">
+    <a class="tombol garis" href="{{ route('pendaftar.index') }}"><x-ikon n="pesan" /> Pendaftar Online
+      @if ($jumlahPendaftar)<span class="badge kuning">{{ $jumlahPendaftar }}</span>@endif</a>
     <a class="tombol garis" href="{{ route('siswa.import') }}"><x-ikon n="unggah" /> Import Excel</a>
     <a class="tombol" href="{{ route('siswa.create') }}"><x-ikon n="tambah" /> Tambah Siswa</a>
   </div>

@@ -9,6 +9,13 @@
 </div>
 
 @if (auth()->user()->isAdmin())
+  @if ($pendaftarBaru)
+    <div class="pesan peringatan" role="status"><x-ikon n="pesan" />
+      <div>Ada <b>{{ $pendaftarBaru }} pendaftar baru</b> dari formulir online.
+        <div><a class="tombol kecil" href="{{ route('pendaftar.index') }}">Lihat pendaftar</a></div>
+      </div>
+    </div>
+  @endif
   <div class="stat-grid">
     <a class="stat" href="{{ route('siswa.index') }}"><div class="label">Siswa aktif</div><div class="nilai">{{ $siswaAktif }}</div></a>
     <a class="stat {{ $belumBayar ? 'merah' : 'hijau' }}" href="{{ route('spp.index') }}"><div class="label">Belum bayar {{ nama_bulan(now()->month) }}</div><div class="nilai">{{ $belumBayar }} <span class="kecil redup" style="font-weight:500">siswa</span></div></a>

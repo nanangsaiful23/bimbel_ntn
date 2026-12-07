@@ -333,6 +333,18 @@ table.tabel { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .kotak-masuk .merek { text-align: center; margin-bottom: 1.25rem; }
 .kotak-masuk .merek img { width: 76px; height: 76px; object-fit: contain; border-radius: 18px; background: #fff; border: 1px solid var(--garis); margin-bottom: .5rem; }
 
+/* ---------- Pendaftaran online (halaman publik & admin) ---------- */
+.halaman-publik { align-items: flex-start; padding-top: 2rem; }
+.kotak-publik { max-width: 560px; }
+.sub-judul { font-size: .95rem; color: var(--utama-gelap); margin: 1.25rem 0 .75rem; padding-top: 1rem; border-top: 1px solid var(--garis); }
+.jebakan { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.lingkar-sukses { width: 64px; height: 64px; margin: .25rem auto .75rem; border-radius: 50%; background: var(--hijau-muda); color: var(--hijau); display: flex; align-items: center; justify-content: center; }
+.lingkar-sukses .ikon { width: 34px; height: 34px; }
+.kotak-link { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; background: #f7f8f6 !important; }
+.rincian { display: grid; grid-template-columns: max-content 1fr; gap: .45rem 1rem; margin: 0; }
+.rincian dt { color: var(--redup); font-size: .9rem; }
+.rincian dd { margin: 0; font-weight: 500; white-space: pre-line; overflow-wrap: anywhere; }
+
 /* ---------- Pengaturan ---------- */
 .menu-pengaturan a { color: inherit; }
 .menu-pengaturan a:hover { text-decoration: none; background: #f7f8f6; }

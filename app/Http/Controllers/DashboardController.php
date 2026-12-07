@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Absensi;
 use App\Models\Jadwal;
 use App\Models\Kas;
+use App\Models\Pendaftaran;
 use App\Models\Siswa;
 
 class DashboardController extends Controller
@@ -25,6 +26,7 @@ class DashboardController extends Controller
 
         if ($user->isAdmin()) {
             $data['siswaAktif'] = Siswa::aktif()->count();
+            $data['pendaftarBaru'] = Pendaftaran::count();
             $data['belumBayar'] = Siswa::belumBayar($bulan)->count();
             $data['pemasukan'] = (int) Kas::where('jenis', 'masuk')
                 ->whereBetween('tanggal', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])

@@ -6,6 +6,7 @@ use App\Models\Absensi;
 use App\Models\Jadwal;
 use App\Models\Kas;
 use App\Models\Pembayaran;
+use App\Models\Pendaftaran;
 use App\Models\Pengaturan;
 use App\Models\Program;
 use App\Models\Rapor;
@@ -46,6 +47,24 @@ class DemoSeeder extends Seeder
         $this->pembayaran($siswa, $admin);
         $this->kas($siswa, $admin);
         $this->rapor($siswa, $tentor);
+        $this->pendaftar($program);
+    }
+
+    /** 2 calon siswa yang mengisi formulir online dan belum diproses admin. */
+    private function pendaftar(array $program): void
+    {
+        Pendaftaran::forceCreate([
+            'nama' => 'Gibran Alfarizi', 'tanggal_lahir' => $this->hariIni->copy()->subYears(6)->subMonths(4)->toDateString(),
+            'sekolah' => 'TK Pertiwi, kelompok B', 'program_id' => $program['calistung']->id,
+            'nama_ortu' => 'Ibu Ratna Dewi', 'no_wa_ortu' => '081355512345', 'alamat' => 'Jl. Melati No. 12',
+            'catatan' => 'Panggilannya Gibran. Bisa ikut kelas sore.',
+            'created_at' => $this->hariIni->copy()->subDay()->setTime(19, 24),
+        ]);
+        Pendaftaran::forceCreate([
+            'nama' => 'Salma Nur Aini', 'sekolah' => 'SMP Negeri 2, kelas 8',
+            'nama_ortu' => 'Bapak Hendra', 'no_wa_ortu' => '085766612121',
+            'created_at' => $this->hariIni->copy()->setTime(7, 10),
+        ]);
     }
 
     // ------------------------------------------------------------------

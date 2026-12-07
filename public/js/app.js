@@ -23,6 +23,30 @@
     el.addEventListener('change', function () { el.form.submit(); });
   });
 
+  // Salin teks ke clipboard: <button data-salin="[data-link-daftar]">
+  $$('[data-salin]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var sumber = document.querySelector(b.getAttribute('data-salin'));
+      if (!sumber) return;
+      var label = b.querySelector('span') || b;
+      var asli = label.textContent;
+      var selesai = function () {
+        label.textContent = 'Tersalin!';
+        setTimeout(function () { label.textContent = asli; }, 2000);
+      };
+      // Cara lama sebagai cadangan bila browser menolak izin clipboard.
+      var salinLama = function () {
+        sumber.select();
+        if (document.execCommand('copy')) { selesai(); } else { label.textContent = 'Tekan lama link di atas untuk menyalin'; }
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(sumber.value).then(selesai, salinLama);
+      } else {
+        salinLama();
+      }
+    });
+  });
+
   // ---------- Absensi ----------
   $$('[data-centang-semua]').forEach(function (b) {
     b.addEventListener('click', function () {

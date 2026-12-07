@@ -7,6 +7,7 @@ use App\Models\Absensi;
 use App\Models\Jadwal;
 use App\Models\Kas;
 use App\Models\Pembayaran;
+use App\Models\Pendaftaran;
 use App\Models\Pengaturan;
 use App\Models\Program;
 use App\Models\Rapor;
@@ -49,7 +50,7 @@ class AlurUtamaTest extends TestCase
         $kas = Kas::whereNull('pembayaran_id')->first();
 
         $halaman = [
-            '/', '/siswa', '/siswa?status=keluar', '/siswa/create', "/siswa/{$siswa->id}/edit", '/siswa/import',
+            '/', '/siswa', '/siswa?status=keluar', '/siswa/create', '/siswa/pendaftar', '/siswa/pendaftar/'.Pendaftaran::first()->id, "/siswa/{$siswa->id}/edit", '/siswa/import',
             '/jadwal', '/jadwal/rekap', '/jadwal/create', "/jadwal/{$jadwal->id}/edit",
             '/absensi', '/absensi?tanggal='.today()->subDays(1)->toDateString(), "/absensi/{$program->id}", "/absensi/{$program->id}/rekap",
             '/spp', '/spp?tab=sudah', '/spp/bayar', '/kas', '/kas/create?jenis=keluar', "/kas/{$kas->id}/edit",
@@ -285,6 +286,50 @@ class AlurUtamaTest extends TestCase
         $this->assertSame('2025-08-01', $budi->tanggal_masuk->toDateString());
         $this->assertSame('081377776666', Siswa::where('nama', 'Citra Kirana')->value('no_wa_ortu'));
         $this->assertTrue(Program::where('nama', 'Kelas Tahfiz')->exists());
+    }
+
+    public function test_orang_tua_mendaftar_online_lalu_admin_menerima(): void
+    {
+        $program = Program::first();
+
+        // Tanpa login: formulir bisa dibuka dan memakai nama bimbel dari pengaturan.
+        $this->get('/daftar')->assertOk()->assertSee(Pengaturan::aktif()->nama_bimbel)->assertSee($program->nama);
+        $this->post('/daftar', ['nama' => 'Anak Baru'])->assertSessionHasErrors('no_wa_ortu');
+
+        $isian = [
+            'nama' => 'Anak Baru', 'no_wa_ortu' => '+62 812-7777-6666', 'program_id' => $program->id,
+            'nama_ortu' => 'Ibu Wati', 'sekolah' => 'SDN 3, kelas 2', 'tanggal_lahir' => '2018-05-17',
+            'alamat' => 'Jl. Kenanga 5', 'catatan' => 'Suka menggambar',
+        ];
+        $this->post('/daftar', $isian)->assertRedirect('/daftar/terkirim');
+        $this->get('/daftar/terkirim')->assertOk()->assertSee('Anak Baru');
+        $this->post('/daftar', $isian); // terkirim dua kali → tetap satu data
+        $p = Pendaftaran::where('nama', 'Anak Baru')->sole();
+        $this->assertSame('081277776666', $p->no_wa_ortu);
+
+        // Robot spam yang mengisi kolom jebakan tidak tersimpan.
+        $this->post('/daftar', ['nama' => 'Spam', 'no_wa_ortu' => '081200000000', 'situs' => 'http://spam'])->assertRedirect();
+        $this->assertFalse(Pendaftaran::where('nama', 'Spam')->exists());
+
+        // Admin melihat pendaftar di beranda & Data Siswa, lalu menerima.
+        $admin = $this->admin();
+        $this->actingAs($admin)->get('/')->assertSee('pendaftar baru');
+        $this->get('/siswa/pendaftar')->assertOk()->assertSee('Anak Baru')->assertSee(route('daftar'));
+        $this->get("/siswa/pendaftar/{$p->id}")->assertOk()->assertSee('Ibu Wati')->assertSee('17 Mei 2018');
+
+        $this->post("/siswa/pendaftar/{$p->id}", [
+            'nama' => 'Anak Baru', 'no_wa_ortu' => $p->no_wa_ortu, 'program_id' => $program->id,
+            'tanggal_masuk' => today()->toDateString(), 'catatan' => $p->catatanSiswa(),
+        ])->assertRedirect('/siswa/pendaftar');
+
+        $siswa = Siswa::where('nama', 'Anak Baru')->sole();
+        $this->assertSame('aktif', $siswa->status);
+        $this->assertSame($program->id, $siswa->program_id);
+        $this->assertStringContainsString('Orang tua: Ibu Wati', $siswa->catatan);
+        $this->assertFalse(Pendaftaran::whereKey($p->id)->exists());
+
+        // Tentor tidak boleh membuka daftar pendaftar.
+        $this->actingAs($this->tentor())->get('/siswa/pendaftar')->assertRedirect('/');
     }
 
     public function test_tambah_siswa_hanya_wajib_nama_dan_wa(): void

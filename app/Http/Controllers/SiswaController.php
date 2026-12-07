@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Pendaftaran;
 use App\Models\Program;
 use App\Models\Siswa;
 use Illuminate\Http\Request;
@@ -30,6 +31,7 @@ class SiswaController extends Controller
             'siswas' => $siswas,
             'programs' => Program::orderBy('nama')->get(),
             'status' => $status,
+            'jumlahPendaftar' => Pendaftaran::count(),
             'jumlah' => [
                 'aktif' => Siswa::where('status', 'aktif')->count(),
                 'keluar' => Siswa::where('status', 'keluar')->count(),
@@ -79,7 +81,8 @@ class SiswaController extends Controller
         return redirect()->route('siswa.index')->with('sukses', "Data {$siswa->nama} sudah dihapus.");
     }
 
-    private function validasi(Request $request): array
+    /** Dipakai juga saat menerima pendaftar online (PendaftaranController). */
+    public static function validasi(Request $request): array
     {
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:100'],
