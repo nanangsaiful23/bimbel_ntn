@@ -85,7 +85,17 @@ Setelah masuk, isi menu **Pengaturan** (identitas, kelas & SPP, ruangan, tentor,
 5. Pastikan folder `storage/`, `bootstrap/cache/`, dan `public/uploads/` bisa ditulis oleh web server
    (mis. `chmod -R 775 storage bootstrap/cache public/uploads`).
 
-Update berikutnya: `git pull && composer install --no-dev -o && php artisan migrate --force && php artisan optimize`.
+6. Aktifkan pembaruan otomatis (cukup sekali):
+
+   ```bash
+   git config core.hooksPath .githooks
+   ```
+
+**Update berikutnya cukup `git pull`.** Setelah pull membawa perubahan, skrip `.githooks/post-merge`
+otomatis menjalankan `composer install` (hanya bila `composer.lock` berubah), `php artisan migrate --force`,
+dan `php artisan optimize`. Skrip memakai PHP 8.4 cPanel (`/opt/cpanel/ea-php84/root/usr/bin/php`) bila ada;
+di server lain atur sendiri, mis. `PHP_BIN=/usr/bin/php8.4 git pull`.
+Bila hook belum diaktifkan, jalankan manual: `composer install --no-dev -o && php artisan migrate --force && php artisan optimize`.
 
 ## Data contoh
 

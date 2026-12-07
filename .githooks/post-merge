@@ -1,0 +1,29 @@
+#!/bin/sh
+# Dijalankan otomatis oleh git setiap kali `git pull` membawa perubahan (hanya di server
+# yang sudah mengaktifkannya sekali dengan: git config core.hooksPath .githooks).
+# Menggantikan langkah manual: composer install, artisan migrate, artisan optimize.
+set -e
+cd "$(git rev-parse --show-toplevel)"
+
+# Di cPanel, perintah `php` biasa masih PHP lama; pakai PHP 8.4 bila ada.
+PHP=${PHP_BIN:-/opt/cpanel/ea-php84/root/usr/bin/php}
+[ -x "$PHP" ] || PHP=php
+COMPOSER_BIN=${COMPOSER_BIN:-$HOME/bin/composer}
+[ -f "$COMPOSER_BIN" ] || COMPOSER_BIN=$(command -v composer || true)
+
+# Ada berkas yang berubah oleh pull ini? (ORIG_HEAD = posisi sebelum pull)
+berubah() {
+    git rev-parse -q --verify ORIG_HEAD >/dev/null || return 0
+    git diff --name-only ORIG_HEAD HEAD -- "$@" | grep -q .
+}
+
+echo "== Memperbarui aplikasi setelah git pull =="
+if [ ! -d vendor ] || berubah composer.lock; then
+    echo "-> composer install"
+    "$PHP" "$COMPOSER_BIN" install --no-dev --optimize-autoloader --no-interaction
+fi
+echo "-> artisan migrate"
+"$PHP" artisan migrate --force
+echo "-> artisan optimize"
+"$PHP" artisan optimize
+echo "== Selesai =="
