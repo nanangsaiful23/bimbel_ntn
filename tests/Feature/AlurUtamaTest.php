@@ -6,6 +6,7 @@ use App\Http\Controllers\JadwalController;
 use App\Models\Absensi;
 use App\Models\Jadwal;
 use App\Models\Kas;
+use App\Models\Materi;
 use App\Models\Pembayaran;
 use App\Models\Pendaftaran;
 use App\Models\Pengaturan;
@@ -53,7 +54,8 @@ class AlurUtamaTest extends TestCase
             '/', '/siswa', '/siswa?status=keluar', '/siswa/create', '/siswa/pendaftar', '/siswa/pendaftar/'.Pendaftaran::first()->id, "/siswa/{$siswa->id}/edit", '/siswa/import',
             '/jadwal', '/jadwal/rekap', '/jadwal/create', "/jadwal/{$jadwal->id}/edit",
             '/absensi', '/absensi?tanggal='.today()->subDays(1)->toDateString(), "/absensi/{$program->id}", "/absensi/{$program->id}/rekap",
-            '/spp', '/spp?tab=sudah', '/spp/bayar', '/kas', '/kas/create?jenis=keluar', "/kas/{$kas->id}/edit",
+            '/spp', '/spp?tab=sudah', '/spp/bayar', '/spp/kuitansi/'.Pembayaran::first()->no_kuitansi,
+            '/kas', '/kas/create?jenis=keluar', "/kas/{$kas->id}/edit",
             '/rapor', "/rapor/{$program->id}/nilai",
             '/pengaturan', '/pengaturan/identitas', '/pengaturan/rapor', '/pengaturan/wa', '/pengaturan/operasional',
             '/pengaturan/program', "/pengaturan/program/{$program->id}/edit", '/pengaturan/ruangan', '/pengaturan/tentor',
@@ -144,6 +146,112 @@ class AlurUtamaTest extends TestCase
         $p = Pembayaran::where('siswa_id', $siswa->id)->where('bulan', $bulan)->first();
         $this->delete("/spp/{$p->id}")->assertRedirect();
         $this->assertSame($saldo + 150000, Kas::saldoTotal());
+    }
+
+    public function test_kuitansi_spp_satu_untuk_beberapa_bulan_dan_bisa_dibuka_ortu(): void
+    {
+        $bulan = now()->format('Y-m');
+        $bulanDepan = now()->startOfMonth()->addMonth()->format('Y-m');
+        $siswa = Siswa::belumBayar($bulan)->with('program')->first();
+
+        $res = $this->actingAs($this->admin())->post('/spp', [
+            'siswa_id' => $siswa->id, 'bulan' => $bulan, 'jumlah_bulan' => 2,
+            'nominal' => 150000, 'tanggal_bayar' => today()->toDateString(), 'keterangan' => 'Tunai',
+        ]);
+
+        // Dua bulan sekaligus = satu nomor kuitansi.
+        $nomor = Pembayaran::where('siswa_id', $siswa->id)->whereIn('bulan', [$bulan, $bulanDepan])->pluck('no_kuitansi')->unique();
+        $this->assertCount(1, $nomor);
+        $nomor = $nomor->first();
+        $this->assertMatchesRegularExpression('/^KW-\d{5,}$/', $nomor);
+        $res->assertSessionHas('kuitansi', route('spp.kuitansi', $nomor));
+
+        // Pesan WA ke nomor ortu berisi link kuitansi bertanda tangan.
+        $wa = session('wa_kuitansi');
+        $this->assertStringStartsWith('https://wa.me/'.wa_nomor($siswa->no_wa_ortu).'?text=', $wa);
+        $pesan = rawurldecode(substr($wa, strpos($wa, '=') + 1));
+        $this->assertStringContainsString('Rp 300.000', $pesan);
+        $this->assertMatchesRegularExpression('#/k/'.$nomor.'\?signature=[0-9a-f]+#', $pesan);
+        preg_match('#https?://\S+/k/\S+#', $pesan, $cocok);
+
+        $this->get("/spp/kuitansi/{$nomor}")->assertOk()
+            ->assertSee($nomor)->assertSee($siswa->nama)->assertSee('Bimbel Cahaya Ilmu')
+            ->assertSee('SPP '.bulan_label($bulan))->assertSee('SPP '.bulan_label($bulanDepan))
+            ->assertSee('Rp 300.000')->assertSee('Tiga ratus ribu rupiah')->assertSee('Tunai')
+            ->assertSee('Kirim ke WA ortu');
+        $this->get('/spp?tab=sudah')->assertSee(route('spp.kuitansi', $nomor), false);
+
+        // Orang tua: tanpa login, hanya dengan link bertanda tangan.
+        auth()->logout();
+        $this->get($cocok[0])->assertOk()->assertSee($siswa->nama)->assertSee('Rp 300.000')->assertDontSee('Kirim ke WA ortu');
+        $this->get("/k/{$nomor}")->assertForbidden();
+        $this->get("/spp/kuitansi/{$nomor}")->assertRedirect('/masuk');
+
+        // Pembayaran dibatalkan semua → kuitansi tidak bisa dibuka lagi.
+        Pembayaran::where('no_kuitansi', $nomor)->get()->each->delete();
+        $this->get($cocok[0])->assertNotFound();
+    }
+
+    public function test_pembayaran_tanpa_nomor_mendapat_kuitansi_sendiri(): void
+    {
+        $p = Pembayaran::create([
+            'siswa_id' => Siswa::first()->id, 'bulan' => '2020-01', 'nominal' => 1000, 'tanggal_bayar' => '2020-01-05',
+        ]);
+        $this->assertSame('KW-'.str_pad((string) $p->id, 5, '0', STR_PAD_LEFT), $p->fresh()->no_kuitansi);
+        $this->assertSame(1000, (int) $p->kas()->value('nominal')); // Kas tetap tercatat
+    }
+
+    public function test_terbilang(): void
+    {
+        $this->assertSame('nol', terbilang(0));
+        $this->assertSame('sebelas', terbilang(11));
+        $this->assertSame('tujuh belas', terbilang(17));
+        $this->assertSame('seratus lima puluh ribu', terbilang(150000));
+        $this->assertSame('seribu dua ratus lima', terbilang(1205));
+        $this->assertSame('satu juta tujuh ratus lima puluh ribu', terbilang(1750000));
+        $this->assertSame('dua ratus sebelas ribu seratus', terbilang(211100));
+    }
+
+    public function test_tentor_mencatat_materi_bersama_absensi(): void
+    {
+        $tentor = $this->tentor();
+        $program = Program::whereIn('id', $tentor->programDiajar())->first();
+        $siswa = $program->siswaAktif()->pluck('id')->all();
+        // Pertemuan terakhir sebelum hari ini sesuai jadwal kelas ini.
+        $hariJadwal = $program->jadwals()->pluck('hari')->all();
+        $t = today()->subDay();
+        while (! in_array($t->dayOfWeekIso, $hariJadwal, true)) {
+            $t->subDay();
+        }
+        $lusa = $t->toDateString();
+        $kemarin = today()->toDateString();
+        Materi::where('program_id', $program->id)->delete();
+
+        $this->actingAs($tentor)->post("/absensi/{$program->id}", [
+            'tanggal' => $lusa, 'siswa' => $siswa, 'materi' => "Perkalian 6–10,\nsampai hal. 24.",
+        ])->assertRedirect()->assertSessionHas('wa_materi', fn ($link) => str_starts_with($link, 'https://wa.me/?text='));
+
+        $m = Materi::where('program_id', $program->id)->sole();
+        $this->assertSame("Perkalian 6–10,\nsampai hal. 24.", $m->isi);
+        $this->assertSame($tentor->id, $m->user_id);
+        $this->assertStringContainsString($program->nama, rawurldecode(session('wa_materi')));
+
+        // Pertemuan berikutnya: materi lalu tampil supaya tentor tahu lanjut dari mana.
+        $this->get("/absensi/{$program->id}?tanggal={$kemarin}")->assertOk()
+            ->assertSee('Pertemuan lalu')->assertSee('sampai hal. 24.');
+        $this->get("/absensi?tanggal={$lusa}")->assertSee('Info materi');
+        $this->get("/absensi/{$program->id}/rekap?bulan=".substr($lusa, 0, 7))->assertSee('Materi yang sudah disampaikan')->assertSee('sampai hal. 24.');
+
+        // Disimpan ulang: diperbarui, bukan dobel. Dikosongkan: dihapus.
+        $this->post("/absensi/{$program->id}", ['tanggal' => $lusa, 'siswa' => $siswa, 'materi' => 'Pembagian, sampai hal. 30.']);
+        $this->assertSame('Pembagian, sampai hal. 30.', Materi::where('program_id', $program->id)->sole()->isi);
+        $this->post("/absensi/{$program->id}", ['tanggal' => $lusa, 'siswa' => $siswa, 'materi' => ''])->assertSessionMissing('wa_materi');
+        $this->assertFalse(Materi::where('program_id', $program->id)->exists());
+
+        // Form lama tanpa kotak materi tidak menghapus catatan.
+        Materi::create(['tanggal' => $lusa, 'program_id' => $program->id, 'isi' => 'Tetap ada']);
+        $this->post("/absensi/{$program->id}", ['tanggal' => $lusa, 'siswa' => $siswa]);
+        $this->assertTrue(Materi::where('isi', 'Tetap ada')->exists());
     }
 
     public function test_link_wa_tagihan_memakai_template(): void

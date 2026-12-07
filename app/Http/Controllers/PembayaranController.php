@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Kuitansi;
 use App\Models\Pembayaran;
 use App\Models\Pengaturan;
 use App\Models\Program;
@@ -9,7 +10,10 @@ use App\Models\Siswa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
-/** Bayar SPP. Setiap pembayaran otomatis tercatat sebagai pemasukan di Kas (lihat model Pembayaran). */
+/**
+ * Bayar SPP. Setiap pembayaran otomatis tercatat sebagai pemasukan di Kas (lihat model Pembayaran)
+ * dan mendapat kuitansi yang bisa dikirim ke WA orang tua.
+ */
 class PembayaranController extends Controller
 {
     public function index(Request $request)
@@ -67,6 +71,7 @@ class PembayaranController extends Controller
         $mulai = Carbon::createFromFormat('Y-m-d', $data['bulan'].'-01');
         $tercatat = [];
         $dilewati = [];
+        $noKuitansi = null; // semua bulan dalam satu transaksi = 1 kuitansi
 
         for ($i = 0; $i < ($data['jumlah_bulan'] ?? 1); $i++) {
             $bulan = $mulai->copy()->addMonths($i)->format('Y-m');
@@ -75,14 +80,16 @@ class PembayaranController extends Controller
 
                 continue;
             }
-            Pembayaran::create([
+            $p = Pembayaran::create([
                 'siswa_id' => $siswa->id,
                 'bulan' => $bulan,
                 'nominal' => $data['nominal'],
                 'tanggal_bayar' => $data['tanggal_bayar'],
                 'keterangan' => $data['keterangan'] ?? null,
+                'no_kuitansi' => $noKuitansi,
                 'user_id' => $request->user()->id,
             ]);
+            $noKuitansi ??= $p->no_kuitansi;
             $tercatat[] = bulan_label($bulan);
         }
 
@@ -92,14 +99,28 @@ class PembayaranController extends Controller
         }
 
         $total = rupiah($data['nominal'] * count($tercatat));
-        $bimbel = Pengaturan::aktif();
-        $pesanKuitansi = "Yth. Bapak/Ibu wali dari *{$siswa->nama}*,\n\nPembayaran SPP bulan *".implode(', ', $tercatat)
-            ."* sebesar *{$total}* sudah kami terima pada ".tanggal_id($data['tanggal_bayar']).".\n\nTerima kasih.\n{$bimbel->nama_bimbel}";
 
         return $redirect
             ->with('sukses', "SPP {$siswa->nama} untuk ".implode(', ', $tercatat)." ({$total}) tercatat dan otomatis masuk ke Kas.")
             ->with('peringatan', $dilewati ? 'Dilewati karena sudah dibayar: '.implode(', ', $dilewati).'.' : null)
-            ->with('wa_kuitansi', wa_link($siswa->no_wa_ortu, $pesanKuitansi));
+            ->with('wa_kuitansi', Kuitansi::cari($noKuitansi)->linkWa())
+            ->with('kuitansi', route('spp.kuitansi', $noKuitansi));
+    }
+
+    /** Kuitansi dilihat admin: bisa dicetak atau dikirim (ulang) ke WA orang tua. */
+    public function kuitansi(string $nomor)
+    {
+        $kuitansi = Kuitansi::cari($nomor) ?? abort(404, 'Kuitansi tidak ditemukan.');
+
+        return view('spp.kuitansi', ['k' => $kuitansi, 'admin' => true]);
+    }
+
+    /** Dibuka orang tua dari link WA (link bertanda tangan, tanpa login). */
+    public function kuitansiPublik(string $nomor)
+    {
+        $kuitansi = Kuitansi::cari($nomor) ?? abort(404, 'Kuitansi tidak ditemukan atau pembayarannya sudah dibatalkan.');
+
+        return view('spp.kuitansi', ['k' => $kuitansi, 'admin' => false]);
     }
 
     public function destroy(Pembayaran $pembayaran)

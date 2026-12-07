@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Absensi;
 use App\Models\Jadwal;
 use App\Models\Kas;
+use App\Models\Materi;
 use App\Models\Pembayaran;
 use App\Models\Pendaftaran;
 use App\Models\Pengaturan;
@@ -48,6 +49,45 @@ class DemoSeeder extends Seeder
         $this->kas($siswa, $admin);
         $this->rapor($siswa, $tentor);
         $this->pendaftar($program);
+        $this->materi($program);
+    }
+
+    /**
+     * Catatan materi per pertemuan, maju sedikit demi sedikit sesuai jadwal.
+     * Sebagian kecil sengaja kosong (tentor lupa mengisi).
+     */
+    private function materi(array $program): void
+    {
+        $topik = [
+            'calistung' => ['Mengenal huruf A–J', 'Mengenal huruf K–T', 'Mengenal huruf U–Z', 'Membaca suku kata ba-bi-bu-be-bo', 'Membaca suku kata ca-ci-cu-ce-co', 'Menulis nama sendiri', 'Berhitung 1–10 dengan benda', 'Penjumlahan sampai 10', 'Pengurangan sampai 10', 'Membaca kata dua suku kata'],
+            'sd13' => ['Penjumlahan bersusun', 'Pengurangan bersusun', 'Perkalian 1–5', 'Perkalian 6–10', 'Pembagian sederhana', 'Membaca jam', 'Mengenal nilai uang', 'Bangun datar', 'Membaca pemahaman', 'Menulis kalimat sederhana'],
+            'sd46' => ['Pecahan senilai', 'Penjumlahan & pengurangan pecahan', 'KPK dan FPB', 'Bilangan bulat negatif', 'Luas & keliling bangun datar', 'Volume kubus dan balok', 'Debit', 'Skala dan denah', 'Rata-rata (statistika)', 'Soal cerita pecahan'],
+            'smp' => ['Bilangan bulat & pecahan', 'Himpunan', 'Aljabar: suku sejenis', 'Persamaan linear satu variabel', 'Pertidaksamaan linear satu variabel', 'Perbandingan senilai & berbalik nilai', 'Aritmetika sosial: untung & rugi', 'Garis dan sudut', 'Segi empat dan segitiga', 'Latihan soal ulangan'],
+            'inggris' => ['Greetings & introducing myself', 'Numbers 1–20', 'Colors & shapes', 'Family members', 'Animals', 'Fruits & vegetables', 'Days of the week', 'Parts of the body', 'Things in my classroom', 'I like… / I don\'t like…'],
+        ];
+
+        // Tanggal pertemuan tiap kelas = tanggal yang sudah ada absensinya.
+        $pertemuan = Absensi::selectRaw('program_id, tanggal')->distinct()->orderBy('tanggal')->get()
+            ->groupBy('program_id');
+        $tentor = Jadwal::pluck('user_id', 'program_id');
+
+        foreach ($program as $kunci => $p) {
+            $tanggal = $pertemuan[$p->id] ?? collect();
+            $jumlah = max(1, $tanggal->count());
+            foreach ($tanggal->values() as $i => $a) {
+                if (mt_rand(1, 100) <= 8) {
+                    continue;
+                }
+                $judul = $topik[$kunci][intdiv($i * count($topik[$kunci]), $jumlah)];
+                $hal = 2 + $i * 2;
+                Materi::create([
+                    'tanggal' => $a->tanggal->toDateString(),
+                    'program_id' => $p->id,
+                    'isi' => "{$judul}, sampai hal. {$hal}.".(mt_rand(1, 3) === 1 ? ' PR: latihan hal. '.($hal + 1).'.' : ''),
+                    'user_id' => $tentor[$p->id] ?? null,
+                ]);
+            }
+        }
     }
 
     /** 2 calon siswa yang mengisi formulir online dan belum diproses admin. */

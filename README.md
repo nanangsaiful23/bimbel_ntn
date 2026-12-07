@@ -13,8 +13,8 @@ sehingga aplikasi bisa dipakai bimbel lain cukup dengan mengganti pengaturan.
 |---|---|---|
 | Data Siswa | Buku induk | Nama, kelas, no. WA ortu, tanggal masuk, status. Import dari Excel. Formulir pendaftaran online (`/daftar`) yang diisi sendiri oleh orang tua, admin tinggal menekan **Terima**. |
 | Jadwal | Papan jadwal | Tabel hari × jam, peringatan bentrok tentor/ruangan, rekap jam mengajar & pemakaian ruangan. |
-| Absensi | Buku absen | Kelas hari ini muncul otomatis; tentor tinggal centang yang hadir. Rekap bulanan. |
-| Bayar SPP | Buku SPP | Catat pembayaran, daftar "belum bayar", tombol **Kirim WA tagihan**. Otomatis masuk Kas. |
+| Absensi | Buku absen & agenda kelas | Kelas hari ini muncul otomatis; tentor tinggal centang yang hadir lalu mencatat **materi yang sudah disampaikan** (bisa dikirim ke grup WA ortu). Rekap bulanan beserta daftar materi. |
+| Bayar SPP | Buku SPP & kuitansi | Catat pembayaran, daftar "belum bayar", tombol **Kirim WA tagihan**. Setiap pembayaran punya **kuitansi** (bisa dicetak, link-nya dikirim ke WA ortu). Otomatis masuk Kas. |
 | Kas | Buku kas | Uang masuk & keluar, saldo otomatis. |
 | Rapor | Buku rapor | Isi nilai per kelas, cetak 1 PDF (1 halaman A4 per siswa), kirim link rapor ke WA ortu. |
 

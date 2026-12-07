@@ -39,6 +39,22 @@
         </div>
       @endforeach
     </div>
+
+    <div class="kartu">
+      <div class="field" style="margin:0">
+        <label for="materi"><x-ikon n="buku" /> Materi yang sudah disampaikan</label>
+        @if ($materiLalu)
+          <div class="materi-lalu kecil"><span class="redup">Pertemuan lalu ({{ tanggal_id($materiLalu->tanggal, true) }}):</span> {{ $materiLalu->isi }}</div>
+        @endif
+        <textarea id="materi" name="materi" maxlength="1000" rows="3"
+          placeholder="Contoh: Perkalian 6–10, sampai hal. 24. PR latihan hal. 25.">{{ old('materi', $materi?->isi) }}</textarea>
+        <div class="bantuan">Isi setelah sesi selesai: sampai bab/halaman berapa. Setelah disimpan, bisa langsung dikirim ke grup WA orang tua.</div>
+      </div>
+      @if ($materi)
+        <a class="tombol wa kecil" style="margin-top:.75rem" href="{{ $materi->linkWa() }}" target="_blank" rel="noopener"><x-ikon n="wa" /> Kirim info materi ke grup WA ortu</a>
+      @endif
+    </div>
+
     <div class="bilah-bawah">
       <button class="tombol besar" type="submit"><x-ikon n="cek" /> Simpan Absensi</button>
     </div>

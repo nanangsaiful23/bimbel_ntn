@@ -23,6 +23,8 @@ Route::middleware('guest')->group(function () {
 
 // Link rapor yang dikirim ke WA orang tua (bertanda tangan digital, tanpa login).
 Route::get('/r/{siswa}', [RaporController::class, 'unduhPublik'])->name('rapor.publik')->middleware('signed');
+// Link kuitansi SPP yang dikirim ke WA orang tua (juga bertanda tangan digital).
+Route::get('/k/{nomor}', [PembayaranController::class, 'kuitansiPublik'])->name('kuitansi.publik')->middleware('signed');
 
 // Formulir pendaftaran online: link dibagikan admin, diisi orang tua tanpa login.
 Route::get('/daftar', [PendaftaranController::class, 'form'])->name('daftar');
@@ -66,6 +68,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/spp', [PembayaranController::class, 'index'])->name('spp.index');
         Route::get('/spp/bayar', [PembayaranController::class, 'create'])->name('spp.create');
         Route::post('/spp', [PembayaranController::class, 'store'])->name('spp.store');
+        Route::get('/spp/kuitansi/{nomor}', [PembayaranController::class, 'kuitansi'])->name('spp.kuitansi');
         Route::delete('/spp/{pembayaran}', [PembayaranController::class, 'destroy'])->name('spp.destroy');
 
         Route::resource('kas', KasController::class)->except('show')->parameters(['kas' => 'kas']);

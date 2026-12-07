@@ -43,4 +43,20 @@
   </div>
   <p class="redup kecil">H = hadir, I = izin, A = alpa, · = belum tercatat.</p>
 @endif
+
+@if ($materi->isNotEmpty())
+  <div class="kartu rapat">
+    <h2 style="padding-bottom:.75rem"><x-ikon n="buku" /> Materi yang sudah disampaikan</h2>
+    <ul class="daftar">
+      @foreach ($materi as $m)
+        <li>
+          <div class="isi">
+            <span class="kecil tebal">{{ tanggal_id($m->tanggal, true) }}</span>
+            <span class="materi-isi">{{ $m->isi }}</span>
+          </div>
+        </li>
+      @endforeach
+    </ul>
+  </div>
+@endif
 @endsection

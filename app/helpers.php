@@ -75,3 +75,38 @@ if (! function_exists('wa_link')) {
         return 'https://wa.me/'.wa_nomor($no).'?text='.rawurlencode($pesan);
     }
 }
+
+if (! function_exists('wa_bagikan')) {
+    /** Link WA tanpa nomor tujuan: pengguna memilih sendiri chat/grup (mis. grup WA orang tua). */
+    function wa_bagikan(string $pesan): string
+    {
+        return 'https://wa.me/?text='.rawurlencode($pesan);
+    }
+}
+
+if (! function_exists('terbilang')) {
+    /** 150000 => "seratus lima puluh ribu" (untuk kuitansi). */
+    function terbilang(int $n): string
+    {
+        if ($n === 0) {
+            return 'nol';
+        }
+        $kata = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+        $eja = function (int $n) use (&$eja, $kata): string {
+            return match (true) {
+                $n < 12 => $kata[$n],
+                $n < 20 => $eja($n - 10).' belas',
+                $n < 100 => $eja(intdiv($n, 10)).' puluh '.$eja($n % 10),
+                $n < 200 => 'seratus '.$eja($n - 100),
+                $n < 1000 => $eja(intdiv($n, 100)).' ratus '.$eja($n % 100),
+                $n < 2000 => 'seribu '.$eja($n - 1000),
+                $n < 1_000_000 => $eja(intdiv($n, 1000)).' ribu '.$eja($n % 1000),
+                $n < 1_000_000_000 => $eja(intdiv($n, 1_000_000)).' juta '.$eja($n % 1_000_000),
+                $n < 1_000_000_000_000 => $eja(intdiv($n, 1_000_000_000)).' miliar '.$eja($n % 1_000_000_000),
+                default => $eja(intdiv($n, 1_000_000_000_000)).' triliun '.$eja($n % 1_000_000_000_000),
+            };
+        };
+
+        return ($n < 0 ? 'minus ' : '').trim(preg_replace('/\s+/', ' ', $eja(abs($n))));
+    }
+}

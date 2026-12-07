@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Absensi;
 use App\Models\Jadwal;
+use App\Models\Materi;
 use App\Models\Program;
 use App\Models\Siswa;
 use Illuminate\Http\Request;
@@ -31,7 +32,9 @@ class AbsensiController extends Controller
             ->when(! $user->isAdmin(), fn ($q) => $q->whereIn('id', $user->programDiajar()))
             ->whereNotIn('id', $kelas->pluck('program_id'))->get();
 
-        return view('absensi.index', compact('tanggal', 'kelas', 'rekap', 'kelasLain'));
+        $materi = Materi::with('program')->whereDate('tanggal', $tanggal)->get()->keyBy('program_id');
+
+        return view('absensi.index', compact('tanggal', 'kelas', 'rekap', 'kelasLain', 'materi'));
     }
 
     public function isi(Request $request, Program $program)
@@ -46,7 +49,12 @@ class AbsensiController extends Controller
         $jadwal = Jadwal::with(['tentor', 'ruangan'])->where('program_id', $program->id)
             ->where('hari', $tanggal->dayOfWeekIso)->orderBy('jam_mulai')->first();
 
-        return view('absensi.isi', compact('program', 'tanggal', 'siswas', 'status', 'jadwal'));
+        // Materi pertemuan ini + pertemuan sebelumnya, supaya tentor tahu harus lanjut dari mana.
+        $materi = Materi::where('program_id', $program->id)->whereDate('tanggal', $tanggal)->first();
+        $materiLalu = Materi::where('program_id', $program->id)->whereDate('tanggal', '<', $tanggal)
+            ->orderByDesc('tanggal')->first();
+
+        return view('absensi.isi', compact('program', 'tanggal', 'siswas', 'status', 'jadwal', 'materi', 'materiLalu'));
     }
 
     public function simpan(Request $request, Program $program)
@@ -58,7 +66,11 @@ class AbsensiController extends Controller
             'siswa.*' => ['integer'],
             'hadir' => ['array'],
             'izin' => ['array'],
-        ], ['tanggal.before_or_equal' => 'Absensi tidak bisa diisi untuk tanggal yang akan datang.']);
+            'materi' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'tanggal.before_or_equal' => 'Absensi tidak bisa diisi untuk tanggal yang akan datang.',
+            'materi.max' => 'Catatan materi maksimal 1000 huruf.',
+        ]);
 
         $tanggal = Carbon::parse($data['tanggal'])->toDateString();
         $idSiswa = $program->siswas()->whereIn('id', $data['siswa'] ?? [])->pluck('id');
@@ -75,9 +87,28 @@ class AbsensiController extends Controller
             ];
         }
         Absensi::upsert($baris, ['tanggal', 'program_id', 'siswa_id'], ['status', 'user_id', 'updated_at']);
+        $materi = $request->has('materi') ? $this->simpanMateri($program, $tanggal, $data['materi'] ?? null) : null;
 
-        return redirect()->route('absensi.index', ['tanggal' => $tanggal])->with('sukses',
-            "Absensi {$program->nama} tersimpan: {$hitung['hadir']} hadir, {$hitung['izin']} izin, {$hitung['alpa']} alpa.");
+        return redirect()->route('absensi.index', ['tanggal' => $tanggal])
+            ->with('sukses', "Absensi {$program->nama} tersimpan: {$hitung['hadir']} hadir, {$hitung['izin']} izin, {$hitung['alpa']} alpa."
+                .($materi ? ' Materi pertemuan ikut tercatat.' : ''))
+            ->with('wa_materi', $materi?->linkWa());
+    }
+
+    /** Kotak materi dikosongkan = catatan materi tanggal itu dihapus. */
+    private function simpanMateri(Program $program, string $tanggal, ?string $isi): ?Materi
+    {
+        $isi = trim((string) $isi);
+        if ($isi === '') {
+            Materi::where('program_id', $program->id)->whereDate('tanggal', $tanggal)->delete();
+
+            return null;
+        }
+
+        return Materi::updateOrCreate(
+            ['program_id' => $program->id, 'tanggal' => $tanggal],
+            ['isi' => $isi, 'user_id' => auth()->id()],
+        );
     }
 
     /** Rekap bulanan satu kelas: siswa × tanggal pertemuan. */
@@ -98,7 +129,10 @@ class AbsensiController extends Controller
             ->orWhere(fn ($w) => $w->where('program_id', $program->id)->where('status', 'aktif')))
             ->orderBy('nama')->get();
 
-        return view('absensi.rekap', compact('program', 'bulan', 'tanggalList', 'peta', 'siswas'));
+        $materi = Materi::where('program_id', $program->id)
+            ->whereBetween('tanggal', [$awal->toDateString(), $akhir->toDateString()])->orderBy('tanggal')->get();
+
+        return view('absensi.rekap', compact('program', 'bulan', 'tanggalList', 'peta', 'siswas', 'materi'));
     }
 
     private function tanggal(?string $input): Carbon

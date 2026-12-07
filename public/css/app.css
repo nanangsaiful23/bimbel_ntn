@@ -320,6 +320,10 @@ table.tabel { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .rekap-absen td.H { color: var(--hijau); font-weight: 700; }
 .rekap-absen td.I { color: var(--kuning); font-weight: 700; background: var(--kuning-muda); }
 .rekap-absen td.A { color: var(--merah); font-weight: 700; background: var(--merah-muda); }
+.materi-lalu { white-space: pre-line; background: var(--latar); border-left: 3px solid var(--utama); border-radius: 0 8px 8px 0; padding: .5rem .75rem; margin-bottom: .5rem; }
+.materi-ringkas { display: block; color: var(--utama-gelap); margin-top: .2rem; }
+.materi-isi { display: block; white-space: pre-line; overflow-wrap: anywhere; }
+.daftar .isi > .kecil.tebal { display: block; }
 
 /* ---------- Isi nilai ---------- */
 .tabel-nilai input[type=number] { width: 68px; min-height: 42px; padding: .3rem; text-align: center; }
@@ -352,8 +356,29 @@ table.tabel { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .chip-var { display: inline-block; margin: 0 .25rem .35rem 0; padding: .3rem .6rem; border-radius: 8px; border: 1px dashed #9cc6bf; background: var(--utama-muda); font-family: ui-monospace, Consolas, monospace; font-size: .82rem; cursor: pointer; }
 .gelembung-wa { white-space: pre-wrap; background: #dcf8c6; border-radius: 12px 12px 12px 2px; padding: .75rem .9rem; font-size: .92rem; max-width: 420px; box-shadow: var(--bayang); }
 
+/* ---------- Kuitansi SPP (dibuka admin & orang tua, bisa dicetak) ---------- */
+.halaman-kuitansi { padding: 1rem .75rem 2rem; }
+.bilah-kuitansi { max-width: 620px; margin: 0 auto .75rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+.kuitansi { max-width: 620px; margin: 0 auto; background: #fff; border: 1px solid var(--garis); border-top: 6px solid var(--utama); border-radius: var(--radius); box-shadow: var(--bayang); padding: 1.25rem; }
+.kuitansi .kop { display: flex; gap: .85rem; align-items: center; padding-bottom: .85rem; margin-bottom: 1rem; border-bottom: 2px solid var(--teks); font-size: .85rem; color: var(--redup); }
+.kuitansi .kop img { width: 56px; height: 56px; object-fit: contain; flex: none; }
+.kuitansi .kop .nama { display: block; font-size: 1.15rem; color: var(--teks); }
+.kuitansi .judul { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; margin-bottom: 1rem; }
+.kuitansi h1 { font-size: 1.15rem; text-transform: uppercase; letter-spacing: .06em; }
+.kuitansi .rincian { margin-bottom: 1rem; }
+.kuitansi .tabel { margin-bottom: .75rem; border: 1px solid var(--garis); }
+.kuitansi .tabel .kanan { text-align: right; }
+.kuitansi .terbilang { background: var(--utama-muda); border-radius: 10px; padding: .6rem .8rem; }
+.kuitansi .kaki { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin: 1.25rem 0 1rem; }
+.kuitansi .penerima { text-align: center; font-size: .9rem; }
+.kuitansi .penerima b { display: block; margin-top: 1.25rem; }
+.cap-lunas { border: 3px solid var(--hijau); color: var(--hijau); font-weight: 800; font-size: 1.3rem; letter-spacing: .15em; padding: .25rem .9rem; border-radius: 8px; transform: rotate(-8deg); }
+.kuitansi .catatan-kaki { margin: 0; font-size: .8rem; color: var(--redup); text-align: center; }
+
 @media print {
-  .topbar, .menu-samping, .bilah-bawah, .aksi, .tombol, .filter, .nav-bulan { display: none !important; }
+  .topbar, .menu-samping, .bilah-bawah, .aksi, .tombol, .filter, .nav-bulan, .bilah-kuitansi { display: none !important; }
   .konten { margin: 0; padding: 0; }
   .kartu { box-shadow: none; border: 0; }
+  body.halaman-kuitansi { background: #fff; padding: 0; }
+  .kuitansi { box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

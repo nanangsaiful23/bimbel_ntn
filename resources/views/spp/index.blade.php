@@ -58,10 +58,13 @@
               <span class="kecil redup">{{ $p->siswa?->program?->nama }} · dibayar {{ tanggal_id($p->tanggal_bayar) }}@if ($p->keterangan) · {{ $p->keterangan }}@endif</span>
             </div>
             <div class="tebal angka nowrap">{{ rupiah($p->nominal) }}</div>
-            <form method="post" action="{{ route('spp.destroy', $p) }}" data-konfirmasi="Batalkan pembayaran SPP {{ $p->siswa?->nama }} untuk {{ bulan_label($p->bulan) }}? Catatan di Kas ikut terhapus.">
-              @csrf @method('delete')
-              <button class="tombol-teks bahaya" type="submit" aria-label="Batalkan"><x-ikon n="hapus" /></button>
-            </form>
+            <div class="aksi">
+              <a class="tombol garis kecil" href="{{ route('spp.kuitansi', $p->no_kuitansi) }}"><x-ikon n="cetak" /> Kuitansi</a>
+              <form method="post" action="{{ route('spp.destroy', $p) }}" data-konfirmasi="Batalkan pembayaran SPP {{ $p->siswa?->nama }} untuk {{ bulan_label($p->bulan) }}? Catatan di Kas ikut terhapus.">
+                @csrf @method('delete')
+                <button class="tombol-teks bahaya" type="submit" aria-label="Batalkan"><x-ikon n="hapus" /></button>
+              </form>
+            </div>
           </li>
         @endforeach
       </ul>

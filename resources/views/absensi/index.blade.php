@@ -19,7 +19,7 @@
   @else
     <ul class="daftar">
       @foreach ($kelas as $j)
-        @php $r = $rekap[$j->program_id] ?? null; @endphp
+        @php $r = $rekap[$j->program_id] ?? null; $m = $materi[$j->program_id] ?? null; @endphp
         <li>
           <div class="isi">
             <b>{{ $j->program->nama }}</b>
@@ -27,8 +27,16 @@
             @if ($r)
               <span class="kecil"><span class="badge hijau">{{ $r['hadir'] ?? 0 }} hadir</span> <span class="badge kuning">{{ $r['izin'] ?? 0 }} izin</span> <span class="badge merah">{{ $r['alpa'] ?? 0 }} alpa</span></span>
             @endif
+            @if ($m)
+              <span class="materi-ringkas kecil"><x-ikon n="buku" /> {{ \Illuminate\Support\Str::limit($m->isi, 90) }}</span>
+            @elseif ($r)
+              <span class="kecil redup"><x-ikon n="buku" /> Materi belum diisi</span>
+            @endif
           </div>
           <div class="aksi">
+            @if ($m)
+              <a class="tombol wa kecil" href="{{ $m->linkWa() }}" target="_blank" rel="noopener" aria-label="Kirim info materi {{ $j->program->nama }} ke grup WA ortu"><x-ikon n="wa" /> Info materi</a>
+            @endif
             <a class="tombol {{ $r ? 'garis' : '' }}" href="{{ route('absensi.isi', [$j->program, 'tanggal' => $tanggal->toDateString()]) }}">{{ $r ? 'Ubah' : 'Isi Absen' }}</a>
           </div>
         </li>
